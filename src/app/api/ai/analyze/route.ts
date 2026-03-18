@@ -19,7 +19,10 @@ const ratelimit = new Ratelimit({
 // ─── Zod Schema ───
 
 const analyzeSchema = z.object({
-  submissionId: z.string(),
+  submissionId: z.string().optional(),
+  fileVersionId: z.string().optional(),
+}).refine(data => data.submissionId || data.fileVersionId, {
+  message: "Either submissionId or fileVersionId is required",
 });
 
 // ─── POST — AI Code Analysis ───
@@ -45,27 +48,72 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { submissionId } = parsed.data;
+    const { submissionId, fileVersionId } = parsed.data;
 
-    const submission = await prisma.submission.findUnique({
-      where: { id: submissionId },
-      select: { id: true, code: true, language: true, aiAnalysis: true, aiAnalyzedAt: true },
-    });
+    let targetId: string;
+    let code: string;
+    let language: string;
+    let aiAnalysis: string | null;
+    let aiAnalyzedAt: Date | null;
+    let projectId: string | null = null;
 
-    if (!submission) {
-      return NextResponse.json(
-        { error: { message: "Submission not found", code: "NOT_FOUND" } },
-        { status: 404 }
-      );
+    if (submissionId) {
+      const submission = await prisma.submission.findUnique({
+        where: { id: submissionId },
+        select: { id: true, code: true, language: true, aiAnalysis: true, aiAnalyzedAt: true },
+      });
+
+      if (!submission) {
+        return NextResponse.json(
+          { error: { message: "Submission not found", code: "NOT_FOUND" } },
+          { status: 404 }
+        );
+      }
+      targetId = submissionId;
+      code = submission.code;
+      language = submission.language;
+      aiAnalysis = submission.aiAnalysis;
+      aiAnalyzedAt = submission.aiAnalyzedAt;
+    } else if (fileVersionId) {
+      const fileVersion = await prisma.fileVersion.findUnique({
+        where: { id: fileVersionId },
+        select: { 
+          id: true, 
+          code: true, 
+          aiAnalysis: true, 
+          aiAnalyzedAt: true,
+          file: {
+            select: {
+              projectId: true,
+              project: { select: { language: true } }
+            }
+          }
+        },
+      });
+
+      if (!fileVersion) {
+        return NextResponse.json(
+          { error: { message: "FileVersion not found", code: "NOT_FOUND" } },
+          { status: 404 }
+        );
+      }
+      targetId = fileVersionId;
+      code = fileVersion.code;
+      language = fileVersion.file.project.language;
+      aiAnalysis = fileVersion.aiAnalysis;
+      aiAnalyzedAt = fileVersion.aiAnalyzedAt;
+      projectId = fileVersion.file.projectId;
+    } else {
+      return NextResponse.json({ error: { message: "Invalid payload" } }, { status: 400 });
     }
 
     // Return cached analysis if less than 24h old
     if (
-      submission.aiAnalysis &&
-      submission.aiAnalyzedAt &&
-      Date.now() - submission.aiAnalyzedAt.getTime() < AI_CACHE_DURATION_MS
+      aiAnalysis &&
+      aiAnalyzedAt &&
+      Date.now() - aiAnalyzedAt.getTime() < AI_CACHE_DURATION_MS
     ) {
-      return NextResponse.json({ data: { analysis: submission.aiAnalysis } });
+      return NextResponse.json({ data: { analysis: aiAnalysis } });
     }
 
     // Rate limit check
@@ -79,22 +127,34 @@ export async function POST(request: NextRequest) {
     }
 
     // Call Gemini AI
-    const analysis = await analyzeCode(submission.code, submission.language);
+    const analysis = await analyzeCode(code, language);
 
-    // Save result
-    await prisma.submission.update({
-      where: { id: submissionId },
-      data: {
-        aiAnalysis: analysis,
-        aiAnalyzedAt: new Date(),
-      },
-    });
-
-    // Publish Pusher event
-    await pusher.trigger(`private-submission-${submissionId}`, "ai:ready", {
-      submissionId,
-      analysis,
-    });
+    // Save result and publish event
+    if (submissionId) {
+      await prisma.submission.update({
+        where: { id: submissionId },
+        data: {
+          aiAnalysis: analysis,
+          aiAnalyzedAt: new Date(),
+        },
+      });
+      await pusher.trigger(`private-submission-${submissionId}`, "ai:ready", {
+        submissionId,
+        analysis,
+      });
+    } else if (fileVersionId && projectId) {
+      await prisma.fileVersion.update({
+        where: { id: fileVersionId },
+        data: {
+          aiAnalysis: analysis,
+          aiAnalyzedAt: new Date(),
+        },
+      });
+      await pusher.trigger(`private-project-${projectId}`, "ai:ready", {
+        fileVersionId,
+        analysis,
+      });
+    }
 
     return NextResponse.json({ data: { analysis } });
   } catch {

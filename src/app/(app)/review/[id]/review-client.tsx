@@ -102,7 +102,7 @@ export function ReviewClient({ submission: initialSubmission, currentUserId }: {
     });
   }, []);
 
-  useRealtime(initialSubmission.id, {
+  useRealtime({ submissionId: initialSubmission.id }, {
     onCommentNew: handleCommentNew,
     onCommentResolved: handleCommentResolved,
     onCommentDeleted: handleCommentDeleted,
@@ -282,6 +282,7 @@ export function ReviewClient({ submission: initialSubmission, currentUserId }: {
         )}
       </div>
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFormLine, commentsByLine, commentBody, isSubmitting, initialSubmission.authorId, currentUserId]);
 
   return (

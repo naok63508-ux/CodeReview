@@ -11,9 +11,10 @@ type CodeEditorProps = {
   value: string;
   onChange: (value: string) => void;
   language: string;
+  className?: string;
 };
 
-export function CodeEditor({ value, onChange, language }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, language, className }: CodeEditorProps) {
   const { theme } = useTheme();
   
   // Dynamically select extension
@@ -34,12 +35,12 @@ export function CodeEditor({ value, onChange, language }: CodeEditorProps) {
   };
 
   return (
-    <div className="border rounded-lg overflow-hidden flex flex-col w-full h-full min-h-[300px]">
+    <div className={`border rounded-lg overflow-hidden flex flex-col w-full h-full min-h-[300px] ${className || ""}`}>
       <CodeMirror
         value={value}
         height="100%"
         className="flex-1"
-        theme={theme === "dark" ? "dark" : "light"}
+        theme="dark"
         extensions={getLanguageExtension()}
         onChange={(val) => onChange(val)}
         basicSetup={{

@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, X, Eye, Code2, Loader2, Send } from "lucide-react";
+import { Plus, X, Eye, Code2, Loader2, Send, UploadCloud } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +31,8 @@ export default function SubmitPage() {
   const router = useRouter();
   const [isPreview, setIsPreview] = useState(false);
   const [tagInput, setTagInput] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isReadingFile, setIsReadingFile] = useState(false);
 
   const {
     register,
@@ -68,6 +71,28 @@ export default function SubmitPage() {
       watchTags.filter((tag) => tag !== tagToRemove),
       { shouldValidate: true }
     );
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsReadingFile(true);
+    try {
+      const text = await file.text();
+      setValue("code", text, { shouldValidate: true });
+      
+      // Tentar inferir a linguagem pela extensão
+      const ext = "." + file.name.split(".").pop()?.toLowerCase();
+      // Note: No projeto, LANGUAGES são strings como "typescript", "javascript", etc.
+      // Precisamos de um mapeamento simples ou apenas notificar o usuário.
+      toast.success("Arquivo carregado com sucesso!");
+    } catch (err) {
+      toast.error("Erro ao ler o arquivo.");
+    } finally {
+      setIsReadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   const onSubmit = async (data: FormData) => {
@@ -178,16 +203,35 @@ export default function SubmitPage() {
             <label className="text-sm font-medium flex items-center gap-2">
               Código Original
             </label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsPreview(!isPreview)}
-              className="h-8 gap-2"
-            >
-              {isPreview ? <Code2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              {isPreview ? "Editar" : "Preview Visual"}
-            </Button>
+            <div className="flex gap-2">
+              <input
+                type="file"
+                className="hidden"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isReadingFile}
+                className="h-8 gap-2"
+              >
+                {isReadingFile ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />}
+                Carregar Arquivo
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPreview(!isPreview)}
+                className="h-8 gap-2"
+              >
+                {isPreview ? <Code2 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {isPreview ? "Editar" : "Preview Visual"}
+              </Button>
+            </div>
           </div>
           
           <div className="relative border rounded-md overflow-hidden bg-background">

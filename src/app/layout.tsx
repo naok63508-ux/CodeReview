@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { auth } from "@/lib/auth";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RealtimeProvider } from "@/components/realtime-provider";
@@ -15,16 +16,18 @@ export const metadata: Metadata = {
   description: "Plataforma de code review colaborativo assistida por IA inteligente.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await auth();
+
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body className={inter.className}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <RealtimeProvider>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+          <RealtimeProvider userId={session?.user?.id as string}>
             {children}
             <Toaster />
           </RealtimeProvider>

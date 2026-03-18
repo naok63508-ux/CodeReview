@@ -14,6 +14,7 @@ Plataforma unificada e colaborativa de Code Review. Aprenda, interaja e aprimore
 - **Análise com IA Automatizada**: Qualquer submissão pode solicitar um relatório inteligente destacando pontos fortes e identificando vulnerabilidades (powered by Gemini Flash).
 - **Gamificação e Reputação**: Ganhe badges progressivos (*Novato*, *Revisor*, *Especialista*, *Mentor*) engajando-se na comunidade, recebendo curtidas ou resolvendo revisões.
 - **Feed Otimizado**: Busque soluções usando debouncing em tempo real com scroll infinito amparado por cache local.
+- **Funcionalidade de Projetos**: Crie projetos privados ou públicos, adicione arquivos, convide membros para o projeto, versionamento de histórico de edições dos arquivos, e integração de comentários de review e análise de IA nativa nos arquivos versionados. 
 - **Leaderboard Global**: Mostre sua maestria no rank TOP 50.
 
 ---

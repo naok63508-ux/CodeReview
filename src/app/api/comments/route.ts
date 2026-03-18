@@ -13,6 +13,7 @@ const createCommentSchema = z.object({
   lineStart: z.number().int().positive().optional(),
   lineEnd: z.number().int().positive().optional(),
   parentId: z.string().optional(),
+  fileVersionId: z.string().optional(),
 });
 
 // ─── POST — Criar comentário ───
@@ -38,23 +39,46 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { submissionId, body: commentBody, lineStart, lineEnd, parentId } = parsed.data;
+    const { submissionId, body: commentBody, lineStart, lineEnd, parentId, fileVersionId } = parsed.data;
 
-    // Fetch submission to validate line numbers and get author
-    const submission = await prisma.submission.findUnique({
-      where: { id: submissionId },
-      select: { code: true, authorId: true },
-    });
+    let targetCode = "";
+    let targetAuthorId = "";
+    let eventChannel = "";
 
-    if (!submission) {
-      return NextResponse.json(
-        { error: { message: "Submission not found", code: "NOT_FOUND" } },
-        { status: 404 }
-      );
+    if (fileVersionId) {
+      const fileVersion = await prisma.fileVersion.findUnique({
+        where: { id: fileVersionId },
+        select: { code: true, authorId: true, file: { select: { projectId: true } } },
+      });
+
+      if (!fileVersion) {
+        return NextResponse.json(
+          { error: { message: "File version not found", code: "NOT_FOUND" } },
+          { status: 404 }
+        );
+      }
+      targetCode = fileVersion.code;
+      targetAuthorId = fileVersion.authorId;
+      eventChannel = `private-project-${fileVersion.file.projectId}`;
+    } else {
+      const submission = await prisma.submission.findUnique({
+        where: { id: submissionId },
+        select: { code: true, authorId: true },
+      });
+
+      if (!submission) {
+        return NextResponse.json(
+          { error: { message: "Submission not found", code: "NOT_FOUND" } },
+          { status: 404 }
+        );
+      }
+      targetCode = submission.code;
+      targetAuthorId = submission.authorId;
+      eventChannel = `private-submission-${submissionId}`;
     }
 
     // Validate line references against code
-    const totalLines = submission.code.split("\n").length;
+    const totalLines = targetCode.split("\n").length;
 
     if (lineStart !== undefined && lineStart > totalLines) {
       return NextResponse.json(
@@ -115,6 +139,7 @@ export async function POST(request: NextRequest) {
         authorId: session.user.id,
         submissionId,
         parentId: parentId ?? null,
+        fileVersionId: fileVersionId ?? null,
       },
       include: {
         author: {
@@ -124,11 +149,11 @@ export async function POST(request: NextRequest) {
     });
 
     // Publish Pusher event
-    await pusher.trigger(`private-submission-${submissionId}`, "comment:new", comment);
+    await pusher.trigger(eventChannel, "comment:new", comment);
 
-    // Award reputation to submission author (if commenter is not the author)
-    if (submission.authorId !== session.user.id) {
-      await awardCommentReceived(submission.authorId);
+    // Award reputation to author (if commenter is not the author)
+    if (targetAuthorId !== session.user.id) {
+      await awardCommentReceived(targetAuthorId);
     }
 
     return NextResponse.json({ data: comment }, { status: 201 });

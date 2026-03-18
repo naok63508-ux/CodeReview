@@ -68,10 +68,11 @@ model VerificationToken {
 
 model User {
   id         String   @id @default(cuid())
-  githubId   Int      @unique
+  githubId   Int?     @unique
   username   String   @unique
   name       String?
   email      String?  @unique
+  password   String?
   avatarUrl  String?
   bio        String?
   reputation Int      @default(0)
@@ -209,8 +210,10 @@ model FileVersion {
   code      String      @db.Text
   note      String?
   authorId  String
-  version   Int
-  createdAt DateTime    @default(now())
+  version      Int
+  aiAnalysis   String?     @db.Text
+  aiAnalyzedAt DateTime?
+  createdAt    DateTime    @default(now())
   file      ProjectFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
   author    User        @relation(fields: [authorId], references: [id])
   comments  Comment[]   @relation("versionComments")

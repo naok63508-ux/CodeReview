@@ -2,23 +2,22 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { MessageSquare, ThumbsUp } from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/user-avatar";
 import { ReputationBadge } from "@/components/reputation-badge";
+import { cn } from "@/lib/utils";
 import type { SubmissionWithAuthor } from "@/types";
 
 type SubmissionCardProps = {
   submission: SubmissionWithAuthor;
 };
 
-// Map languages to colors for visual distinctiveness
 const LANGUAGE_COLORS: Record<string, string> = {
-  javascript: "bg-yellow-400 hover:bg-yellow-500 text-black",
-  typescript: "bg-blue-500 hover:bg-blue-600 text-white",
-  python: "bg-green-500 hover:bg-green-600 text-white",
-  rust: "bg-orange-500 hover:bg-orange-600 text-white",
-  go: "bg-cyan-500 hover:bg-cyan-600 text-black",
+  javascript: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20",
+  typescript: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+  python: "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20",
+  rust: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
+  go: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20",
 };
 
 export function SubmissionCard({ submission }: SubmissionCardProps) {
@@ -27,69 +26,73 @@ export function SubmissionCard({ submission }: SubmissionCardProps) {
     locale: ptBR,
   });
 
-  const langColor = LANGUAGE_COLORS[submission.language] || "bg-gray-500 text-white";
+  const langColor = LANGUAGE_COLORS[submission.language.toLowerCase()] || "bg-muted text-muted-foreground border-border";
 
   return (
-    <Link href={`/review/${submission.id}`} className="block transition-all hover:-translate-y-1">
-      <Card className="h-full hover:border-primary/50 transition-colors cursor-pointer">
-        <CardHeader className="flex flex-row items-center gap-3 pb-2">
+    <Link href={`/review/${submission.id}`} className="block group">
+      <div className={cn(
+        "h-full rounded-lg border bg-card p-5",
+        "transition-colors duration-200",
+        "hover:border-accent/40"
+      )}>
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-3">
           <UserAvatar
             url={submission.author.avatarUrl}
             name={submission.author.name}
             username={submission.author.username}
           />
-          <div className="flex flex-col flex-grow">
-            <span className="text-sm font-semibold">{submission.author.name || submission.author.username}</span>
+          <div className="flex flex-col flex-grow min-w-0">
+            <span className="text-sm font-medium truncate">{submission.author.name || submission.author.username}</span>
             <span className="text-xs text-muted-foreground">{timeAgo}</span>
           </div>
           <ReputationBadge reputation={submission.author.reputation} />
-        </CardHeader>
-        <CardContent className="space-y-4">
+        </div>
+
+        {/* Content */}
+        <div className="space-y-3">
           <div>
-            <h3 className="text-lg font-bold line-clamp-2 mb-1">{submission.title}</h3>
+            <h3 className="text-sm font-semibold line-clamp-2 mb-1">{submission.title}</h3>
             {submission.description && (
-              <p className="text-sm text-muted-foreground line-clamp-2">{submission.description}</p>
+              <p className="text-xs text-muted-foreground line-clamp-2">{submission.description}</p>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className={langColor}>{submission.language}</Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline" className={cn("text-[11px] border", langColor)}>
+              {submission.language}
+            </Badge>
             {submission.tags.map((tag) => (
-              <Badge key={tag.id} variant="secondary">
+              <Badge key={tag.id} variant="secondary" className="text-[11px]">
                 {tag.name}
               </Badge>
             ))}
           </div>
+        </div>
 
-          <div className="flex items-center justify-between pt-2 border-t text-sm text-muted-foreground">
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1">
-                <MessageSquare className="w-4 h-4" />
-                {submission._count?.comments || 0}
-              </span>
-              <span className="flex items-center gap-1">
-                <ThumbsUp className="w-4 h-4" />
-                {submission._count?.reactions || 0}
-              </span>
-            </div>
-            {submission.status === "RESOLVED" && (
-              <Badge variant="outline" className="border-green-500 text-green-600 bg-green-50 dark:bg-green-950/20">
-                Resolvido
-              </Badge>
-            )}
-            {submission.status === "IN_REVIEW" && (
-              <Badge variant="outline" className="border-blue-500 text-blue-600 bg-blue-50 dark:bg-blue-950/20">
-                Em Revisão
-              </Badge>
-            )}
-            {submission.status === "OPEN" && (
-              <Badge variant="outline" className="border-orange-500 text-orange-600 bg-orange-50 dark:bg-orange-950/20">
-                Aberto
-              </Badge>
-            )}
+        {/* Footer */}
+        <div className="flex items-center justify-between pt-3 mt-3 border-t text-xs text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <MessageSquare className="w-3.5 h-3.5" />
+              {submission._count?.comments || 0}
+            </span>
+            <span className="flex items-center gap-1">
+              <ThumbsUp className="w-3.5 h-3.5" />
+              {submission._count?.reactions || 0}
+            </span>
           </div>
-        </CardContent>
-      </Card>
+          {submission.status === "RESOLVED" && (
+            <Badge variant="outline" className="text-[10px] border-green-500/30 text-green-600 dark:text-green-400">Resolvido</Badge>
+          )}
+          {submission.status === "IN_REVIEW" && (
+            <Badge variant="outline" className="text-[10px] border-blue-500/30 text-blue-600 dark:text-blue-400">Em Revisão</Badge>
+          )}
+          {submission.status === "OPEN" && (
+            <Badge variant="outline" className="text-[10px] border-accent/30 text-accent">Aberto</Badge>
+          )}
+        </div>
+      </div>
     </Link>
   );
 }

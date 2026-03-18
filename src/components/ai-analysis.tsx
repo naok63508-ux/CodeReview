@@ -9,17 +9,18 @@ import { Sparkles } from "lucide-react";
 import { useRealtime } from "@/hooks/use-realtime";
 
 type AiAnalysisProps = {
-  submissionId: string;
+  submissionId?: string;
+  fileVersionId?: string;
   initialAnalysis?: string | null;
   isLoading?: boolean;
 };
 
-export function AiAnalysis({ submissionId, initialAnalysis, isLoading: externalLoading }: AiAnalysisProps) {
+export function AiAnalysis({ submissionId, fileVersionId, initialAnalysis, isLoading: externalLoading }: AiAnalysisProps) {
   const [analysis, setAnalysis] = useState<string | null>(initialAnalysis || null);
   const [loading, setLoading] = useState(externalLoading || false);
   const [fetched, setFetched] = useState(false);
 
-  useRealtime(submissionId, {
+  useRealtime({ submissionId }, {
     onAiReady: (data: any) => {
       if (data.analysis) {
         setAnalysis(data.analysis);
@@ -42,7 +43,7 @@ export function AiAnalysis({ submissionId, initialAnalysis, isLoading: externalL
       const res = await fetch("/api/ai/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submissionId }),
+        body: JSON.stringify(submissionId ? { submissionId } : { fileVersionId }),
       });
       const data = await res.json();
       if (data.data?.analysis) {

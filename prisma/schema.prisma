@@ -1,0 +1,220 @@
+// ─── Prisma Schema — Codeflow ───
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───
+
+enum SubmissionStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+
+enum ReactionType {
+  THUMBS_UP
+  THUMBS_DOWN
+  HEART
+  FIRE
+  EYES
+}
+
+// ─── NextAuth Models ───
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Domain Models ───
+
+model User {
+  id         String   @id @default(cuid())
+  githubId   Int      @unique
+  username   String   @unique
+  name       String?
+  email      String?  @unique
+  avatarUrl  String?
+  bio        String?
+  reputation Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  accounts       Account[]
+  sessions       Session[]
+  submissions    Submission[]
+  comments       Comment[]
+  reactions      Reaction[]
+  ownedProjects  Project[]       @relation("ownedProjects")
+  projectMembers ProjectMember[]
+  fileVersions   FileVersion[]
+}
+
+model Submission {
+  id            String           @id @default(cuid())
+  title         String
+  description   String           @db.Text
+  code          String           @db.Text
+  language      String
+  status        SubmissionStatus @default(OPEN)
+  authorId      String
+  aiAnalysis    String?          @db.Text
+  aiAnalyzedAt  DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  reactions Reaction[]
+  tags      Tag[]
+
+  @@index([authorId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+}
+
+model Comment {
+  id            String   @id @default(cuid())
+  body          String   @db.Text
+  lineStart     Int?
+  lineEnd       Int?
+  authorId      String
+  submissionId  String
+  parentId      String?
+  isResolved    Boolean  @default(false)
+  fileVersionId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  author      User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  submission  Submission   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  parent      Comment?     @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies     Comment[]    @relation("CommentReplies")
+  reactions   Reaction[]
+  fileVersion FileVersion? @relation("versionComments", fields: [fileVersionId], references: [id])
+
+  @@index([submissionId])
+  @@index([authorId])
+}
+
+model Reaction {
+  id           String       @id @default(cuid())
+  type         ReactionType
+  userId       String
+  submissionId String?
+  commentId    String?
+  createdAt    DateTime     @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  comment    Comment?    @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, submissionId, type])
+  @@unique([userId, commentId, type])
+}
+
+model Tag {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  submissions Submission[]
+}
+
+// ─── Project Models ───
+
+enum ProjectMemberRole {
+  OWNER
+  REVIEWER
+}
+
+model Project {
+  id          String          @id @default(uuid())
+  name        String
+  description String?
+  language    String
+  ownerId     String
+  isPrivate   Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  owner       User            @relation("ownedProjects", fields: [ownerId], references: [id])
+  members     ProjectMember[]
+  files       ProjectFile[]
+
+  @@index([ownerId])
+}
+
+model ProjectMember {
+  id        String            @id @default(uuid())
+  projectId String
+  userId    String
+  role      ProjectMemberRole @default(REVIEWER)
+  joinedAt  DateTime          @default(now())
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id])
+
+  @@unique([projectId, userId])
+}
+
+model ProjectFile {
+  id          String        @id @default(uuid())
+  name        String
+  projectId   String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions    FileVersion[]
+
+  @@index([projectId])
+}
+
+model FileVersion {
+  id        String      @id @default(uuid())
+  fileId    String
+  code      String      @db.Text
+  note      String?
+  authorId  String
+  version   Int
+  createdAt DateTime    @default(now())
+  file      ProjectFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  author    User        @relation(fields: [authorId], references: [id])
+  comments  Comment[]   @relation("versionComments")
+
+  @@unique([fileId, version])
+  @@index([fileId])
+}
